@@ -121,6 +121,7 @@
       font-family: inherit;
       cursor: pointer;
       transition: all 0.2s;
+      white-space: nowrap;
     }
 
     .tab:hover { color: var(--text); border-color: #444; }
@@ -220,6 +221,100 @@
     }
 
     .type-badge.video { background: rgba(255,77,109,0.85); }
+    .type-badge.podcast { background: rgba(255,77,109,0.9); }
+
+    /* Podcast card */
+    .card.is-podcast-audio {
+      background: linear-gradient(145deg, #211419 0%, #151518 65%, #111113 100%);
+      border: 1px solid #2b2226;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      transition: border-color 0.2s, transform 0.2s;
+    }
+
+    .card.is-podcast-audio:hover {
+      border-color: rgba(255,77,109,0.55);
+    }
+
+    .podcast-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .podcast-icon {
+      width: 44px;
+      height: 44px;
+      border-radius: 12px;
+      background: rgba(255,77,109,0.16);
+      border: 1px solid rgba(255,77,109,0.35);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .podcast-icon svg {
+      width: 22px;
+      height: 22px;
+      fill: var(--accent);
+    }
+
+    .podcast-title {
+      font-size: 0.95rem;
+      font-weight: 500;
+      line-height: 1.35;
+      color: var(--text);
+      word-break: break-word;
+    }
+
+    .podcast-audio {
+      width: 100%;
+      height: 36px;
+      border-radius: 8px;
+      color-scheme: dark;
+    }
+
+    /* Lightbox podcast player */
+    .lightbox-podcast {
+      width: min(460px, 86vw);
+      background: linear-gradient(155deg, #24141a 0%, #141417 65%, #101012 100%);
+      border: 1px solid #35252b;
+      border-radius: 18px;
+      padding: 32px 26px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 18px;
+      text-align: center;
+      box-shadow: 0 30px 80px rgba(0,0,0,0.6);
+    }
+
+    .lightbox-podcast .podcast-icon {
+      width: 72px;
+      height: 72px;
+      border-radius: 20px;
+    }
+
+    .lightbox-podcast .podcast-icon svg {
+      width: 34px;
+      height: 34px;
+    }
+
+    .lightbox-podcast-title {
+      font-size: 1.15rem;
+      font-weight: 500;
+      color: var(--text);
+      word-break: break-word;
+    }
+
+    .lightbox-podcast audio {
+      width: 100%;
+      color-scheme: dark;
+    }
 
     /* Video play icon */
     .play-icon {
@@ -371,6 +466,7 @@
     <button class="tab active" data-filter="all" aria-pressed="true">All</button>
     <button class="tab" data-filter="image" aria-pressed="false">Images</button>
     <button class="tab" data-filter="video" aria-pressed="false">Videos</button>
+    <button class="tab" data-filter="podcast" aria-pressed="false">Podcast</button>
   </nav>
 
   <div class="controls">
@@ -400,11 +496,14 @@
   // ─────────────────────────────────────────────
   //  CONFIG — set your media folder path here
   // ─────────────────────────────────────────────
-  const MEDIA_JSON = 'media.json';   // path to your generated JSON
-  const MEDIA_FOLDER = 'media/';     // folder where your files live
+  const MEDIA_JSON = 'media.json';      // path to your generated JSON
+  const MEDIA_FOLDER = 'media/';        // folder where images & videos live
+  const PODCAST_PREFIX = 'podcasts/';   // folder where podcast files live
 
   const IMAGE_EXTS = ['jpg','jpeg','png','gif','webp','avif','svg'];
   const VIDEO_EXTS = ['mp4','webm','mov','ogg'];
+  const AUDIO_EXTS = ['mp3','wav','m4a','ogg','aac','flac','opus'];
+  const MIC_SVG = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 14a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v5a3 3 0 0 0 3 3zm5-3a1 1 0 1 0-2 0 3 3 0 0 1-6 0 1 1 0 1 0-2 0 5 5 0 0 0 4 4.9V19H8a1 1 0 1 0 0 2h8a1 1 0 1 0 0-2h-3v-3.1A5 5 0 0 0 17 11z"/></svg>`;
 
   // ─────────────────────────────────────────────
   const grid       = document.getElementById('grid');
@@ -423,12 +522,35 @@
   let lastFocusedCard = null;
   let videoObserver = null;
 
-  function mediaUrl(filename) {
-    return MEDIA_FOLDER + encodeURIComponent(filename);
+  function isPodcastItem(item) {
+    return item.startsWith(PODCAST_PREFIX);
   }
 
-  function displayName(filename) {
-    return filename.replace(/\.[^/.]+$/, '');
+  function getExtension(item) {
+    const raw = isPodcastItem(item) ? item.slice(PODCAST_PREFIX.length) : item;
+    return raw.split('.').pop().toLowerCase();
+  }
+
+  function isAudioPodcast(item) {
+    return isPodcastItem(item) && AUDIO_EXTS.includes(getExtension(item));
+  }
+
+  function mediaUrl(item) {
+    if (isPodcastItem(item)) {
+      return PODCAST_PREFIX + encodeURIComponent(item.slice(PODCAST_PREFIX.length));
+    }
+    return MEDIA_FOLDER + encodeURIComponent(item);
+  }
+
+  function displayName(item) {
+    const raw = isPodcastItem(item) ? item.slice(PODCAST_PREFIX.length) : item;
+    return raw.replace(/\.[^/.]+$/, '');
+  }
+
+  function pauseAllAudio(exceptEl) {
+    document.querySelectorAll('audio').forEach(a => {
+      if (a !== exceptEl && !a.paused) a.pause();
+    });
   }
 
   function updateCount(n) {
@@ -445,8 +567,12 @@
     return a;
   }
 
-  function getType(filename) {
-    const ext = filename.split('.').pop().toLowerCase();
+  function getType(item) {
+    const ext = getExtension(item);
+    if (isPodcastItem(item)) {
+      if (AUDIO_EXTS.includes(ext) || VIDEO_EXTS.includes(ext)) return 'podcast';
+      return null;
+    }
     if (IMAGE_EXTS.includes(ext)) return 'image';
     if (VIDEO_EXTS.includes(ext)) return 'video';
     return null;
@@ -487,25 +613,64 @@
     const type = getType(filename);
     if (!type) return null;
 
+    const audioPod = isAudioPodcast(filename);
     const label = displayName(filename);
     const card = document.createElement('div');
-    card.className = 'card' + (type === 'video' ? ' is-video' : '');
     card.style.animationDelay = `${(index % 20) * 40}ms`;
     card.dataset.type = type;
     card.setAttribute('role', 'button');
     card.setAttribute('tabindex', '0');
-    card.setAttribute('aria-label', `${type === 'video' ? 'Play video' : 'View image'}: ${label}`);
 
-    let media;
-    if (type === 'image') {
-      media = document.createElement('img');
+    if (audioPod) {
+      card.className = 'card is-podcast-audio';
+      card.setAttribute('aria-label', `Play podcast: ${label}`);
+
+      const top = document.createElement('div');
+      top.className = 'podcast-top';
+      top.innerHTML = `<div class="podcast-icon">${MIC_SVG}</div><span class="type-badge podcast">🎙 Podcast</span>`;
+
+      const title = document.createElement('div');
+      title.className = 'podcast-title';
+      title.textContent = label;
+
+      const audio = document.createElement('audio');
+      audio.className = 'podcast-audio';
+      audio.src = mediaUrl(filename);
+      audio.controls = true;
+      audio.preload = 'none';
+      audio.setAttribute('aria-label', label);
+      audio.addEventListener('click', e => e.stopPropagation());
+      audio.addEventListener('keydown', e => e.stopPropagation());
+      audio.addEventListener('play', () => pauseAllAudio(audio));
+      audio.addEventListener('error', () => handleMediaError(card, filename));
+
+      card.appendChild(top);
+      card.appendChild(title);
+      card.appendChild(audio);
+    } else if (type === 'image') {
+      card.className = 'card';
+      card.setAttribute('aria-label', `View image: ${label}`);
+
+      const media = document.createElement('img');
       media.src = mediaUrl(filename);
       media.alt = label;
       media.loading = 'lazy';
       media.decoding = 'async';
       media.addEventListener('error', () => handleMediaError(card, filename));
+
+      const overlay = document.createElement('div');
+      overlay.className = 'card-overlay';
+      overlay.innerHTML = `<div class="card-meta"><span class="type-badge image">🖼 Image</span></div>`;
+
+      card.appendChild(media);
+      card.appendChild(overlay);
     } else {
-      media = document.createElement('video');
+      const badgeText = type === 'podcast' ? '🎙 Podcast' : '▶ Video';
+      const ariaPrefix = type === 'podcast' ? 'Play podcast video' : 'Play video';
+      card.className = 'card is-video';
+      card.setAttribute('aria-label', `${ariaPrefix}: ${label}`);
+
+      const media = document.createElement('video');
       const srcWithTime = mediaUrl(filename) + '#t=0.1';
       media.muted = true;
       media.loop = true;
@@ -530,24 +695,23 @@
         media.pause();
         if (media.readyState >= 1) media.currentTime = 0.1;
       });
-    }
 
-    const overlay = document.createElement('div');
-    overlay.className = 'card-overlay';
-    overlay.innerHTML = `<div class="card-meta"><span class="type-badge ${type}">${type === 'video' ? '▶ Video' : '🖼 Image'}</span></div>`;
+      const overlay = document.createElement('div');
+      overlay.className = 'card-overlay';
+      overlay.innerHTML = `<div class="card-meta"><span class="type-badge ${type}">${badgeText}</span></div>`;
 
-    card.appendChild(media);
-    card.appendChild(overlay);
-
-    if (type === 'video') {
       const playIcon = document.createElement('div');
       playIcon.className = 'play-icon';
       playIcon.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>`;
+
+      card.appendChild(media);
+      card.appendChild(overlay);
       card.appendChild(playIcon);
     }
 
     // Open lightbox on click or keyboard activation
     const open = () => {
+      pauseAllAudio();
       lastFocusedCard = card;
       const idx = visibleList.indexOf(filename);
       if (idx !== -1) openLightbox(idx);
@@ -564,13 +728,18 @@
   }
 
   function renderGrid(files) {
+    pauseAllAudio();
     visibleList = files;
     grid.innerHTML = '';
     setupVideoObserver();
 
     if (files.length === 0) {
       stateMsg.style.display = 'block';
-      stateMsg.innerHTML = `<h2>No media found</h2><p>No ${currentFilter === 'all' ? '' : currentFilter + ' '}files match your filter.</p>`;
+      if (currentFilter === 'podcast') {
+        stateMsg.innerHTML = `<h2>No podcasts yet</h2><p>Drop audio or video files into the <strong>podcasts/</strong> folder,<br>then run <strong>generate.bat</strong> (or push to GitHub).</p>`;
+      } else {
+        stateMsg.innerHTML = `<h2>No media found</h2><p>No ${currentFilter === 'all' ? '' : currentFilter + ' '}files match your filter.</p>`;
+      }
       updateCount(0);
       return;
     }
@@ -612,6 +781,7 @@
   // Lightbox
   function showLightboxItem(index) {
     if (!visibleList.length) return;
+    pauseAllAudio();
     currentIndex = (index + visibleList.length) % visibleList.length;
     const filename = visibleList[currentIndex];
     const type = getType(filename);
@@ -619,7 +789,29 @@
 
     lbInner.innerHTML = '';
     let el;
-    if (type === 'image') {
+    if (isAudioPodcast(filename)) {
+      el = document.createElement('div');
+      el.className = 'lightbox-podcast';
+      const iconWrap = document.createElement('div');
+      iconWrap.className = 'podcast-icon';
+      iconWrap.innerHTML = MIC_SVG;
+      const badge = document.createElement('span');
+      badge.className = 'type-badge podcast';
+      badge.textContent = '🎙 Podcast';
+      const titleEl = document.createElement('div');
+      titleEl.className = 'lightbox-podcast-title';
+      titleEl.textContent = label;
+      const audio = document.createElement('audio');
+      audio.src = mediaUrl(filename);
+      audio.controls = true;
+      audio.autoplay = true;
+      audio.setAttribute('aria-label', label);
+      audio.addEventListener('play', () => pauseAllAudio(audio));
+      el.appendChild(iconWrap);
+      el.appendChild(badge);
+      el.appendChild(titleEl);
+      el.appendChild(audio);
+    } else if (type === 'image') {
       el = document.createElement('img');
       el.src = mediaUrl(filename);
       el.alt = label;

@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - 'media/**'
+      - 'podcasts/**'
   workflow_dispatch:
 
 permissions:
@@ -23,17 +24,30 @@ jobs:
           import json
           from pathlib import Path
 
-          exts = {'.jpg', '.jpeg', '.png', '.gif', '.webp', '.avif', '.svg', '.mp4', '.webm', '.mov', '.ogg'}
+          media_exts = {'.jpg', '.jpeg', '.png', '.gif', '.webp', '.avif', '.svg', '.mp4', '.webm', '.mov', '.ogg'}
+          pod_exts = {'.mp3', '.wav', '.m4a', '.ogg', '.aac', '.flac', '.opus', '.mp4', '.webm', '.mov'}
+
+          items = []
           media_dir = Path('media')
-          files = sorted(
-              [p.name for p in media_dir.iterdir() if p.is_file() and p.suffix.lower() in exts],
-              key=lambda s: s.lower(),
-          )
+          if media_dir.is_dir():
+              items.extend(
+                  p.name for p in media_dir.iterdir()
+                  if p.is_file() and p.suffix.lower() in media_exts
+              )
+
+          pod_dir = Path('podcasts')
+          if pod_dir.is_dir():
+              items.extend(
+                  f'podcasts/{p.name}' for p in pod_dir.iterdir()
+                  if p.is_file() and p.suffix.lower() in pod_exts
+              )
+
+          items.sort(key=lambda s: s.lower())
           Path('media.json').write_text(
-              json.dumps(files, ensure_ascii=False, separators=(',', ':')) + '\n',
+              json.dumps(items, ensure_ascii=False, separators=(',', ':')) + '\n',
               encoding='utf-8',
           )
-          print(f'Generated media.json with {len(files)} files.')
+          print(f'Generated media.json with {len(items)} items.')
           EOF
 
       - name: Commit and push if changed

@@ -3,11 +3,12 @@ setlocal
 chcp 65001 >nul
 :: ============================================
 ::  Media Gallery - Generate media.json
+::  Scans media/ and podcasts/ folders
 ::  Double-click this file before pushing to GitHub
 :: ============================================
 
 echo.
-echo  Scanning media folder...
+echo  Scanning media and podcasts folders...
 echo.
 
 if not exist "%~dp0media\" (
@@ -19,7 +20,7 @@ if not exist "%~dp0media\" (
 )
 
 set "GALLERY_ROOT=%~dp0"
-powershell -NoProfile -ExecutionPolicy Bypass -Command "$ErrorActionPreference = 'Stop'; $root = $env:GALLERY_ROOT.TrimEnd('\'); $mediaDir = Join-Path $root 'media'; $outFile = Join-Path $root 'media.json'; $exts = @('.jpg','.jpeg','.png','.gif','.webp','.avif','.svg','.mp4','.webm','.mov','.ogg'); [string[]]$files = @(Get-ChildItem -LiteralPath $mediaDir -File | Where-Object { $exts -contains $_.Extension.ToLowerInvariant() } | ForEach-Object { $_.Name }); [Array]::Sort($files, [System.StringComparer]::OrdinalIgnoreCase); $json = ConvertTo-Json -InputObject $files -Compress; $utf8NoBom = New-Object System.Text.UTF8Encoding($false); [System.IO.File]::WriteAllText($outFile, $json + [Environment]::NewLine, $utf8NoBom); Write-Host (' Done! Found ' + $files.Count + ' media files.')"
+powershell -NoProfile -ExecutionPolicy Bypass -Command "$ErrorActionPreference = 'Stop'; $root = $env:GALLERY_ROOT.TrimEnd('\'); $mediaDir = Join-Path $root 'media'; $podDir = Join-Path $root 'podcasts'; $outFile = Join-Path $root 'media.json'; $mediaExts = @('.jpg','.jpeg','.png','.gif','.webp','.avif','.svg','.mp4','.webm','.mov','.ogg'); $podExts = @('.mp3','.wav','.m4a','.ogg','.aac','.flac','.opus','.mp4','.webm','.mov'); $items = New-Object System.Collections.Generic.List[string]; $mediaCount = 0; $podCount = 0; Get-ChildItem -LiteralPath $mediaDir -File | Where-Object { $mediaExts -contains $_.Extension.ToLowerInvariant() } | ForEach-Object { $items.Add($_.Name); $mediaCount++ }; if (Test-Path -LiteralPath $podDir) { Get-ChildItem -LiteralPath $podDir -File | Where-Object { $podExts -contains $_.Extension.ToLowerInvariant() } | ForEach-Object { $items.Add('podcasts/' + $_.Name); $podCount++ } }; [string[]]$arr = $items.ToArray(); [Array]::Sort($arr, [System.StringComparer]::OrdinalIgnoreCase); $json = ConvertTo-Json -InputObject $arr -Compress; $utf8NoBom = New-Object System.Text.UTF8Encoding($false); [System.IO.File]::WriteAllText($outFile, $json + [Environment]::NewLine, $utf8NoBom); Write-Host (' Done! Found ' + $mediaCount + ' media files and ' + $podCount + ' podcast files.');"
 
 if errorlevel 1 (
     echo.
