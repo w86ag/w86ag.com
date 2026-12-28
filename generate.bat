@@ -1,59 +1,35 @@
 @echo off
-setlocal enabledelayedexpansion
-:: ════════════════════════════════════════════
+setlocal
+chcp 65001 >nul
+:: ============================================
 ::  Media Gallery - Generate media.json
 ::  Double-click this file before pushing to GitHub
-:: ════════════════════════════════════════════
+:: ============================================
 
 echo.
 echo  Scanning media folder...
 echo.
 
-:: Check if media folder exists
-if not exist "media\" (
+if not exist "%~dp0media\" (
     echo  [ERROR] "media" folder not found!
     echo  Make sure this file is in the same folder as your media folder.
     echo.
     pause
-    exit /b
+    exit /b 1
 )
 
-:: Start JSON array
-set "output=["
+set "GALLERY_ROOT=%~dp0"
+powershell -NoProfile -ExecutionPolicy Bypass -Command "$ErrorActionPreference = 'Stop'; $root = $env:GALLERY_ROOT.TrimEnd('\'); $mediaDir = Join-Path $root 'media'; $outFile = Join-Path $root 'media.json'; $exts = @('.jpg','.jpeg','.png','.gif','.webp','.avif','.svg','.mp4','.webm','.mov','.ogg'); [string[]]$files = @(Get-ChildItem -LiteralPath $mediaDir -File | Where-Object { $exts -contains $_.Extension.ToLowerInvariant() } | ForEach-Object { $_.Name }); [Array]::Sort($files, [System.StringComparer]::OrdinalIgnoreCase); $json = ConvertTo-Json -InputObject $files -Compress; $utf8NoBom = New-Object System.Text.UTF8Encoding($false); [System.IO.File]::WriteAllText($outFile, $json + [Environment]::NewLine, $utf8NoBom); Write-Host (' Done! Found ' + $files.Count + ' media files.')"
 
-:: Flag to handle commas
-set "first=1"
-
-:: Loop through all supported image and video files
-for %%F in (
-    media\*.jpg media\*.jpeg media\*.png media\*.gif
-    media\*.webp media\*.avif media\*.svg
-    media\*.mp4 media\*.webm media\*.mov media\*.ogg
-) do (
-    if "!first!"=="1" (
-        set "output=!output!"%%~nxF""
-        set "first=0"
-    ) else (
-        set "output=!output!,"%%~nxF""
-    )
+if errorlevel 1 (
+    echo.
+    echo  [ERROR] Failed to generate media.json.
+    echo.
+    pause
+    exit /b 1
 )
 
-:: Close JSON array
-set "output=!output!]"
-
-:: Write to media.json
-echo !output! > media.json
-
-:: Count files
-set count=0
-for %%F in (
-    media\*.jpg media\*.jpeg media\*.png media\*.gif
-    media\*.webp media\*.avif media\*.svg
-    media\*.mp4 media\*.webm media\*.mov media\*.ogg
-) do set /a count+=1
-
-echo  Done! Found %count% media files.
-echo  media.json has been updated.
+echo  media.json has been updated (UTF-8 safe).
 echo.
 echo  You can now push to GitHub!
 echo.

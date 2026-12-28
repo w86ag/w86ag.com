@@ -1,0 +1,49 @@
+name: Update media.json
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'media/**'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  update-media-json:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Generate media.json
+        run: |
+          python3 - <<'EOF'
+          import json
+          from pathlib import Path
+
+          exts = {'.jpg', '.jpeg', '.png', '.gif', '.webp', '.avif', '.svg', '.mp4', '.webm', '.mov', '.ogg'}
+          media_dir = Path('media')
+          files = sorted(
+              [p.name for p in media_dir.iterdir() if p.is_file() and p.suffix.lower() in exts],
+              key=lambda s: s.lower(),
+          )
+          Path('media.json').write_text(
+              json.dumps(files, ensure_ascii=False, separators=(',', ':')) + '\n',
+              encoding='utf-8',
+          )
+          print(f'Generated media.json with {len(files)} files.')
+          EOF
+
+      - name: Commit and push if changed
+        run: |
+          if git diff --quiet media.json; then
+            echo "media.json is already up to date."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add media.json
+          git commit -m "chore: auto-update media.json"
+          git push
