@@ -169,6 +169,18 @@
       width: 100%;
       display: block;
       border-radius: var(--radius);
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-user-drag: none;
+      -webkit-touch-callout: none;
+    }
+
+    .lightbox-inner img,
+    .lightbox-inner video {
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-user-drag: none;
+      -webkit-touch-callout: none;
     }
 
     .card video {
@@ -638,6 +650,7 @@
       audio.src = mediaUrl(filename);
       audio.controls = true;
       audio.preload = 'none';
+      audio.setAttribute('controlsList', 'nodownload');
       audio.setAttribute('aria-label', label);
       audio.addEventListener('click', e => e.stopPropagation());
       audio.addEventListener('keydown', e => e.stopPropagation());
@@ -656,6 +669,7 @@
       media.alt = label;
       media.loading = 'lazy';
       media.decoding = 'async';
+      media.draggable = false;
       media.addEventListener('error', () => handleMediaError(card, filename));
 
       const overlay = document.createElement('div');
@@ -676,6 +690,7 @@
       media.loop = true;
       media.preload = 'none';
       media.playsInline = true;
+      media.setAttribute('controlsList', 'nodownload');
       media.setAttribute('aria-label', label);
       media.dataset.src = srcWithTime;
       if (videoObserver) {
@@ -805,6 +820,7 @@
       audio.src = mediaUrl(filename);
       audio.controls = true;
       audio.autoplay = true;
+      audio.setAttribute('controlsList', 'nodownload');
       audio.setAttribute('aria-label', label);
       audio.addEventListener('play', () => pauseAllAudio(audio));
       el.appendChild(iconWrap);
@@ -815,6 +831,7 @@
       el = document.createElement('img');
       el.src = mediaUrl(filename);
       el.alt = label;
+      el.draggable = false;
     } else {
       el = document.createElement('video');
       el.src = mediaUrl(filename);
@@ -822,6 +839,7 @@
       el.autoplay = true;
       el.loop = true;
       el.playsInline = true;
+      el.setAttribute('controlsList', 'nodownload');
       el.setAttribute('aria-label', label);
     }
 
@@ -858,6 +876,12 @@
   lbPrev.addEventListener('click', e => { e.stopPropagation(); showLightboxItem(currentIndex - 1); });
   lbNext.addEventListener('click', e => { e.stopPropagation(); showLightboxItem(currentIndex + 1); });
   lightbox.addEventListener('click', e => { if (e.target === lightbox) closeLightbox(); });
+  // Disable right-click save menu on media across all tabs and lightbox
+  document.addEventListener('contextmenu', e => {
+    if (e.target.closest('.card, .lightbox-inner, img, video, audio')) {
+      e.preventDefault();
+    }
+  });
   document.addEventListener('keydown', e => {
     if (!lightbox.classList.contains('open')) return;
     if (e.key === 'Escape') closeLightbox();
